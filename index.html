@@ -319,16 +319,17 @@ function checkCalendarKind() {
   if (CAL && CAL.kind) {
     var checked = Array.prototype.filter.call(document.querySelectorAll('#services input'), function (c) { return c.checked; }).map(function (c) { return c.value; });
     var has = function (p) { return checked.some(function (v) { return v.indexOf(p) === 0; }); };
-    var lack = [];
-    if (CAL.kind.indexOf('身体') >= 0 && !has('身体介護')) lack.push('身体介護');
-    if (CAL.kind.indexOf('生活') >= 0 && !has('生活援助')) lack.push('生活援助');
-    if (lack.length) {
-      var other = [];
-      if (has('身体介護') && lack.indexOf('身体介護') < 0) other.push('身体介護');
-      if (has('生活援助') && lack.indexOf('生活援助') < 0) other.push('生活援助');
-      msg = 'カレンダーの予定は「' + CAL.kind + '」ですが、' + lack.join('と') + 'にチェックが入っていません'
-        + (other.length ? '（チェックは' + other.join('と') + 'のみ）' : '') + '。';
-    }
+    var wantBody = CAL.kind.indexOf('身体') >= 0, wantLife = CAL.kind.indexOf('生活') >= 0;
+    var lack = [], extra = [];
+    if (wantBody && !has('身体介護')) lack.push('身体介護');
+    if (wantLife && !has('生活援助')) lack.push('生活援助');
+    if (!wantBody && has('身体介護')) extra.push('身体介護');
+    if (!wantLife && has('生活援助')) extra.push('生活援助');
+    var kindText = wantBody && wantLife ? '身体・生活' : (wantBody ? '身体のみ' : '生活のみ');
+    var parts = [];
+    if (lack.length) parts.push(lack.join('と') + 'にチェックが入っていません');
+    if (extra.length) parts.push(extra.join('と') + 'にチェックが入っています');
+    if (parts.length) msg = 'カレンダーの予定は「' + kindText + '」ですが、' + parts.join('。また、') + '。';
   }
   $('calMsg').textContent = msg;
   // 画面上の「確認してほしい点」にも表示する
