@@ -113,7 +113,7 @@
 
     <div id="photoSec">
       <div class="lb">写真</div>
-      <div class="note">バイタルの写真は読み取りだけに使い、掲示板には載せません。ここで追加した写真は、そのまま添付されます（AIは読み取りません）</div>
+      <div class="note">バイタルの写真は読み取りだけに使い、掲示板には載せません。ここで追加したレシートはAIが読み取って「買い物」に、バイタルの写真は「バイタル」の欄に入れます</div>
       <div id="photos" class="photos"></div>
       <label class="addph" id="addPhBtn" for="photoFiles">📷 写真を追加</label>
       <input type="file" id="photoFiles" accept="image/*" multiple style="display:none">
@@ -258,7 +258,7 @@ function render(data) {
   requestAnimationFrame(function () { requestAnimationFrame(function () { fitAll(); checkRequired(); }); });
 }
 
-// ---- 写真を追加（そのまま添付。AIは使わない） ----
+// ---- 写真を追加（レシート・バイタルはAIが読み取って反映） ----
 // 送る前に写真を小さくする（長い辺 1600px）
 function shrink(file) {
   return new Promise(function (resolve, reject) {
@@ -283,7 +283,7 @@ $('photoFiles').addEventListener('change', function () {
   if (!files.length) return;
   var btn = $('addPhBtn');
   btn.classList.add('busy');
-  phMsg('写真を追加しているワン🐶');
+  phMsg('写真を追加しているワン🐶（レシート・バイタルを読み取るので10〜30秒ほど）');
   clearTimeout(saveTimer);
   var fail = function (e) { btn.classList.remove('busy'); phMsg(e.message || String(e), true); };
   Promise.all(files.map(shrink)).then(function (imgs) {
@@ -294,7 +294,7 @@ $('photoFiles').addEventListener('change', function () {
           .withSuccessHandler(function (data) {
             render(data);
             btn.classList.remove('busy');
-            phMsg('✅ 写真を' + imgs.length + '枚追加したワン。レシートは種類を「レシート」にしてね。');
+            phMsg('✅ 写真を' + imgs.length + '枚追加したワン。レシート・バイタルは読み取って反映したよ。内容を確かめてね。');
           })
           .withFailureHandler(fail)
           .addPhotos(TOKEN, imgs);
