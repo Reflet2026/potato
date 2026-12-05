@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ポテトプラス 記録の確認</title>
+<meta name="robots" content="noindex">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f3f3f1; color: #222; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif; font-size: 15px; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 12px 12px 40px; }
+  .card { background: #fff; border: 1px solid #e2e2e2; border-radius: 16px; padding: 16px; }
+  h1 { font-size: 18px; margin: 0; }
+  .sub { font-size: 12px; color: #666; margin: 4px 0 0; }
+  .lb { font-size: 15px; font-weight: bold; margin: 22px 0 8px; }
+  .lb .must { color: #d32f2f; font-size: 12px; font-weight: normal; margin-left: 6px; }
+  .note { font-size: 12px; color: #666; margin: -4px 0 8px; }
+  input[type=text], input[type=number], input[type=date], input[type=time], select, textarea {
+    width: 100%; font-size: 16px; padding: 8px 10px; border: 1px solid #c9c9c9; border-radius: 8px; background: #fff; color: #222; font-family: inherit;
+  }
+  textarea { resize: none; overflow: hidden; line-height: 1.7; min-height: 42px; display: block; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .ck { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 15px; }
+  .ck input { width: 20px; height: 20px; margin: 0; accent-color: #2f7cf6; flex: none; }
+  .group { border-radius: 10px; }
+  .bad { border-color: #d32f2f !important; background: #fff5f5 !important; }
+  .group.bad { border: 1px solid #d32f2f; padding: 4px 8px; }
+  .reqmsg { color: #d32f2f; font-size: 13px; margin-top: 4px; }
+  .shop { border: 1px solid #e2e2e2; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+  .sl { font-size: 13px; color: #666; margin: 10px 0 4px; }
+  .kv { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .kv .k { width: 56px; color: #666; font-size: 14px; flex: none; }
+  .kv input { width: 130px; flex: none; }
+  .err { color: #d32f2f; font-size: 14px; margin-top: 10px; line-height: 1.6; }
+  .warn { background: #fff6e0; border: 1px solid #f0c36d; color: #7a4d00; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 14px; }
+  .warn ul { margin: 4px 0 0; padding-left: 18px; }
+  .info { background: #eaf2ff; border: 1px solid #b9d0f7; color: #174a9c; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 14px; line-height: 1.6; }
+  .info a.btn2, .info button.btn2 { display: block; text-align: center; margin-top: 8px; background: #2f7cf6; color: #fff; text-decoration: none; padding: 10px; border-radius: 8px; font-weight: bold; border: none; width: 100%; font-size: 15px; }
+  .test { background: #eaf2ff; color: #174a9c; border-radius: 8px; padding: 6px 10px; font-size: 12px; margin-top: 8px; }
+  .photos { display: flex; flex-direction: column; gap: 10px; }
+  .photo { display: flex; gap: 10px; align-items: center; }
+  .photo .th { width: 72px; height: 72px; border-radius: 8px; border: 1px solid #e2e2e2; object-fit: cover; flex: none; background: #f5f5f5; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #888; }
+  .btn { width: 100%; font-size: 17px; padding: 14px; border-radius: 10px; border: none; background: #2f7cf6; color: #fff; font-weight: bold; margin-top: 18px; }
+  .btn:disabled { background: #9dbcf2; }
+  .link { background: none; border: none; color: #2f7cf6; font-size: 14px; padding: 6px 0; }
+  .saved { font-size: 12px; color: #888; text-align: right; margin-top: 6px; min-height: 16px; }
+  .center { text-align: center; padding: 60px 16px; color: #555; line-height: 1.8; }
+  .spin { width: 36px; height: 36px; border: 4px solid #d6e4fb; border-top-color: #2f7cf6; border-radius: 50%; margin: 0 auto 16px; animation: s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loading" class="center"><div class="spin"></div><span id="loadingText">記録を作成しているワン🐶<br>10〜30秒ほど待ってね</span></div>
+  <div id="error" class="center hidden"></div>
+  <div id="done" class="center hidden"></div>
+
+  <div id="form" class="card hidden">
+    <h1>訪問サービス記録の確認</h1>
+    <p class="sub" id="author"></p>
+
+    <div id="authBox" class="info hidden">
+      <b>はじめに本人確認をしてね（初回だけ）</b><br>
+      掲示板の投稿者をあなたの名前にするため、LINE WORKS のアカウントで確認します。入力した内容は保存されています。
+      <a class="btn2" id="authLink" href="#" target="_top">LINE WORKS で本人確認する</a>
+    </div>
+
+    <div id="newBox" class="info hidden">
+      前回この画面を開いた後に、新しく送った内容があります。今の画面には、前回直した内容が表示されています。
+      <button type="button" class="btn2" id="rebuild">新しい内容でAIに作り直してもらう</button>
+      <div style="font-size:12px;margin-top:6px">※作り直すと、この画面で直した内容は消えます</div>
+    </div>
+
+    <div id="warnings" class="warn hidden"><b>確認してほしい点</b><ul id="warnList"></ul></div>
+
+    <div class="lb">利用者（投稿先の掲示板）<span class="must">必須</span></div>
+    <select id="board" data-req="利用者を選んでください"></select>
+    <div id="testNote" class="test hidden">テストモード中：どの利用者を選んでも「テスト」掲示板に投稿されます</div>
+
+    <div class="lb">サービス日時<span class="must">必須</span></div>
+    <input type="date" id="date" style="margin-bottom:8px" data-req="日付を入力してください">
+    <div class="row"><input type="time" id="start" data-req="開始時刻を入力してください"><span style="flex:none">〜</span><input type="time" id="end" data-req="終了時刻を入力してください"></div>
+
+    <div class="lb">バイタル</div>
+    <textarea id="vitals" rows="1"></textarea>
+
+    <div class="lb">サービス種類<span class="must">必須</span></div>
+    <div id="svcGroup" class="group">
+      <div id="services"></div>
+      <label class="ck"><input type="checkbox" id="otherCk">その他</label>
+    </div>
+    <div id="otherBox" class="hidden" style="margin-left:30px"><textarea id="otherText" rows="1" placeholder="その他の内容（調理のメニューなど）"></textarea></div>
+    <div id="calMsg" class="reqmsg"></div>
+    <div id="calInfo" class="note" style="margin-top:6px"></div>
+
+    <div id="shopSec" class="hidden">
+      <div class="lb">買い物（レシートから読み取り）</div>
+      <div id="shops"></div>
+      <button type="button" class="link" id="addShop">＋ 買い物を追加</button>
+    </div>
+
+    <div class="lb">サービス利用中の様子・特記事項<span class="must">必須</span></div>
+    <div class="note">次回以降への申し送りは、一番下に1行空けて「※」で書くと太字で投稿されます</div>
+    <textarea id="narrative" rows="3" data-req="ご利用中の様子を入力してください"></textarea>
+
+    <div id="photoSec" class="hidden">
+      <div class="lb">写真</div>
+      <div class="note">バイタルの写真は読み取りだけに使い、掲示板には添付しません。写真を追加したい時は、トークに送ってからこの画面を開き直してね</div>
+      <div id="photos" class="photos"></div>
+    </div>
+
+    <div id="formErr" class="err"></div>
+    <button type="button" class="btn" id="submit">掲示板に投稿</button>
+    <div class="saved" id="saved"></div>
+  </div>
+</div>
+
+<script>
+var API_URL = "https://script.google.com/macros/s/AKfycbyqr4Z0br4Bl4Xluxdy8pyhIH71uwd_kBBEdw_TCXRYVFc68LkLcqAhM4HUlEvYFi13/exec";
+// Apps Script の google.script.run と同じ書き方で、外部ページから Apps Script を呼び出す
+var google = { script: { run: (function () {
+  function runner(ok, ng) {
+    var r = {
+      withSuccessHandler: function (f) { return runner(f, ng); },
+      withFailureHandler: function (f) { return runner(ok, f); }
+    };
+    ['loadDraft', 'saveEdits', 'submitRecord', 'checkCalendar', 'authExchange'].forEach(function (name) {
+      r[name] = function () {
+        var args = Array.prototype.slice.call(arguments);
+        fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ __api: name, args: args }) })
+          .then(function (res) { return res.json(); })
+          .then(function (j) {
+            if (j && j.ok) { if (ok) ok(j.result); }
+            else if (ng) ng(new Error((j && j.error) || 'エラーが発生しました'));
+          })
+          .catch(function () { if (ng) ng(new Error('通信できなかったワン。電波の良いところで、もう一度開いてね。')); });
+      };
+    });
+    return r;
+  }
+  return runner(null, null);
+})() } };
+var PARAMS = new URLSearchParams(location.search);
+var TOKEN = /^[0-9a-f-]{36}$/.test(PARAMS.get('t') || '') ? PARAMS.get('t') : '';
+var DATA = null;
+var KIND_LABELS = { other: '写真（添付する）', receipt: 'レシート（添付する）', vital: 'バイタル（添付しない）', none: '使わない' };
+var saveTimer = null, ready = false, CAL = null, calTimer = null;
+
+function $(id) { return document.getElementById(id); }
+function show(id) { ['loading', 'error', 'done', 'form'].forEach(function (k) { $(k).classList.toggle('hidden', k !== id); }); }
+function fit(t) { t.style.height = 'auto'; t.style.height = Math.max(42, t.scrollHeight + 2) + 'px'; }
+function fitAll() { Array.prototype.forEach.call(document.querySelectorAll('textarea'), function (t) { if (t.offsetParent) fit(t); }); }
+function el(tag, attrs, text) {
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function showError(msg) { $('error').textContent = msg; show('error'); }
+function escapeHtml(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+function load(rebuild) {
+  show('loading');
+  google.script.run.withSuccessHandler(render).withFailureHandler(function (e) { showError(e.message || String(e)); }).loadDraft(TOKEN, !!rebuild);
+}
+if (PARAMS.get('code') && PARAMS.get('state')) {
+  // 本人確認（LINE WORKS）から戻ってきた時
+  $('loadingText').innerHTML = '本人確認をしているワン🐶';
+  google.script.run
+    .withSuccessHandler(function () {
+      TOKEN = PARAMS.get('state');
+      try { history.replaceState(null, '', location.pathname + '?t=' + TOKEN); } catch (e) {}
+      $('loadingText').innerHTML = '記録を作成しているワン🐶<br>10〜30秒ほど待ってね';
+      load(false);
+    })
+    .withFailureHandler(function (e) { showError(e.message || String(e)); })
+    .authExchange(PARAMS.get('code'), PARAMS.get('state'));
+} else if (PARAMS.get('error')) {
+  showError('本人確認がキャンセルされたワン。トークの［確認］から、もう一度ためしてね。');
+} else if (!TOKEN) {
+  showError('このURLは使えないワン。トークのボタンから開いてね。');
+} else {
+  load(false);
+}
+
+function render(data) {
+  DATA = data;
+  var f = data.form;
+  ready = false;
+  $('author').textContent = '作成者：' + (data.userName || '') + '　' + data.office;
+
+  $('authLink').href = data.authUrl;
+  $('authBox').classList.toggle('hidden', !data.needAuth);
+  $('newBox').classList.toggle('hidden', !data.newContent);
+
+  $('warnList').innerHTML = '';
+  (data.warnings || []).forEach(function (w) { $('warnList').appendChild(el('li', null, w)); });
+  $('warnings').classList.toggle('hidden', !(data.warnings && data.warnings.length));
+
+  var sel = $('board');
+  sel.innerHTML = '';
+  sel.appendChild(el('option', { value: '' }, '利用者を選んでください'));
+  data.boards.forEach(function (b) { sel.appendChild(el('option', { value: b.boardId }, b.boardName)); });
+  sel.value = f.boardId || '';
+  $('testNote').classList.toggle('hidden', !data.testMode);
+
+  $('date').value = f.date || '';
+  $('start').value = f.start || '';
+  $('end').value = f.end || '';
+  $('vitals').value = f.vitals || '';
+
+  $('services').innerHTML = '';
+  data.services.forEach(function (s) {
+    var lab = el('label', { 'class': 'ck' });
+    var cb = el('input', { type: 'checkbox', value: s });
+    cb.checked = (f.services || []).indexOf(s) >= 0;
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(s));
+    $('services').appendChild(lab);
+  });
+  $('otherCk').checked = !!f.otherChecked;
+  $('otherText').value = f.otherText || '';
+  $('otherBox').classList.toggle('hidden', !f.otherChecked);
+
+  $('shops').innerHTML = '';
+  (f.receipts || []).forEach(addShop);
+
+  $('narrative').value = f.narrative || '';
+
+  $('photos').innerHTML = '';
+  data.images.forEach(function (im) {
+    var row = el('div', { 'class': 'photo' });
+    var th;
+    if (im.thumb) { th = el('img', { 'class': 'th', alt: '写真' + (im.index + 1) }); th.src = im.thumb; }
+    else { th = el('div', { 'class': 'th' }, '写真' + (im.index + 1)); }
+    var s = el('select', { 'data-index': String(im.index) });
+    ['other', 'receipt', 'vital', 'none'].forEach(function (k) { s.appendChild(el('option', { value: k }, KIND_LABELS[k])); });
+    s.value = (f.imageKinds && f.imageKinds[im.index]) || 'other';
+    row.appendChild(th); row.appendChild(s);
+    $('photos').appendChild(row);
+  });
+  $('photoSec').classList.toggle('hidden', !data.images.length);
+
+  CAL = data.calendar || null;
+  updateShopSec();
+  show('form');
+  ready = true;
+  requestAnimationFrame(function () { requestAnimationFrame(function () { fitAll(); checkRequired(); }); });
+}
+
+// ---- 入力のたびに：必須項目の確認と、自動保存 ----
+document.addEventListener('input', onChange, true);
+document.addEventListener('change', onChange, true);
+function onChange(ev) {
+  if (!ready) return;
+  var t = ev.target;
+  if (t.tagName === 'TEXTAREA') fit(t);
+  if (t.id === 'otherCk') { $('otherBox').classList.toggle('hidden', !t.checked); fitAll(); }
+  if (t.closest && t.closest('#photos')) updateShopSec();
+  if (t.getAttribute && t.getAttribute('data-f')) calcAll();
+  if (t.id === 'board' || t.id === 'date' || t.id === 'start') refreshCalendar();
+  checkRequired();
+  scheduleSave();
+}
+function refreshCalendar() {
+  clearTimeout(calTimer);
+  calTimer = setTimeout(function () {
+    google.script.run.withSuccessHandler(function (c) { CAL = c || null; checkRequired(); })
+      .checkCalendar(TOKEN, $('board').value, $('date').value, $('start').value);
+  }, 500);
+}
+function scheduleSave() {
+  $('saved').textContent = '';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 1200);
+}
+function saveNow() {
+  clearTimeout(saveTimer);
+  $('saved').textContent = '保存中…';
+  google.script.run.withSuccessHandler(function () { $('saved').textContent = '入力内容は自動で保存されています'; })
+    .withFailureHandler(function () { $('saved').textContent = '保存できませんでした'; })
+    .saveEdits(TOKEN, collect());
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && saveTimer) saveNow(); });
+
+function setBad(node, msg) {
+  node.classList.toggle('bad', !!msg);
+  var next = node.nextElementSibling;
+  if (next && next.classList.contains('reqmsg')) next.remove();
+  if (msg) node.insertAdjacentElement('afterend', el('div', { 'class': 'reqmsg' }, msg));
+}
+function checkRequired() {
+  var missing = [];
+  ['board', 'date', 'narrative'].forEach(function (id) {
+    var n = $(id), bad = !String(n.value || '').trim();
+    setBad(n, bad ? n.getAttribute('data-req') : '');
+    if (bad) missing.push(n.getAttribute('data-req').replace('を入力してください', '').replace('を選んでください', ''));
+  });
+  var timeRow = $('start').parentNode;
+  var tb = [];
+  ['start', 'end'].forEach(function (id) { var bad = !$(id).value; $(id).classList.toggle('bad', bad); if (bad) tb.push(id === 'start' ? '開始時刻' : '終了時刻'); });
+  setBad(timeRow, tb.length ? tb.join('と') + 'を入力してください' : '');
+  timeRow.classList.remove('bad');
+  if (tb.length) missing.push(tb.join('・'));
+
+  var svc = Array.prototype.some.call(document.querySelectorAll('#services input'), function (c) { return c.checked; }) || $('otherCk').checked;
+  setBad($('svcGroup'), svc ? '' : 'サービス種類を1つ以上選んでください');
+  if (!svc) missing.push('サービス種類');
+  checkCalendarKind();
+  return missing;
+}
+
+// カレンダーの予定（例：井上薫（身体））と、サービス種類のチェックを照らし合わせる
+function checkCalendarKind() {
+  var msg = '';
+  $('calInfo').textContent = CAL ? 'カレンダーの予定：' + CAL.title + (CAL.start ? '（' + CAL.start + '〜' + CAL.end + '）' : '') : '';
+  if (CAL && CAL.kind) {
+    var checked = Array.prototype.filter.call(document.querySelectorAll('#services input'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+    var has = function (p) { return checked.some(function (v) { return v.indexOf(p) === 0; }); };
+    var lack = [];
+    if (CAL.kind.indexOf('身体') >= 0 && !has('身体介護')) lack.push('身体介護');
+    if (CAL.kind.indexOf('生活') >= 0 && !has('生活援助')) lack.push('生活援助');
+    if (lack.length) {
+      var other = [];
+      if (has('身体介護') && lack.indexOf('身体介護') < 0) other.push('身体介護');
+      if (has('生活援助') && lack.indexOf('生活援助') < 0) other.push('生活援助');
+      msg = 'カレンダーの予定は「' + CAL.kind + '」ですが、' + lack.join('と') + 'にチェックが入っていません'
+        + (other.length ? '（チェックは' + other.join('と') + 'のみ）' : '') + '。';
+    }
+  }
+  $('calMsg').textContent = msg;
+  // 画面上の「確認してほしい点」にも表示する
+  var li = $('calWarnLi');
+  if (msg) {
+    if (!li) { li = el('li', { id: 'calWarnLi' }); $('warnList').insertBefore(li, $('warnList').firstChild); }
+    li.textContent = msg;
+  } else if (li) { li.remove(); }
+  $('warnings').classList.toggle('hidden', !$('warnList').children.length);
+  return msg;
+}
+
+// ---- 買い物 ----
+function addShop(r) {
+  var box = el('div', { 'class': 'shop' });
+  box.appendChild(el('div', { 'class': 'sl', style: 'margin-top:0' }, '店名'));
+  var store = el('textarea', { rows: '1', 'data-f': 'store' }); store.value = r.store || ''; box.appendChild(store);
+  box.appendChild(el('div', { 'class': 'sl' }, '購入品'));
+  var items = el('textarea', { rows: '1', 'data-f': 'items' }); items.value = r.items || ''; box.appendChild(items);
+
+  var dep = el('input', { type: 'number', inputmode: 'numeric', step: '1', 'data-f': 'deposit' }); dep.value = (r.deposit === '' || r.deposit == null) ? '' : r.deposit;
+  var tot = el('input', { type: 'number', inputmode: 'numeric', step: '1', 'data-f': 'total' }); tot.value = (r.total === '' || r.total == null) ? '' : r.total;
+  [['預り金', dep], ['代金', tot]].forEach(function (p) {
+    var kv = el('div', { 'class': 'kv' }); kv.appendChild(el('span', { 'class': 'k' }, p[0])); kv.appendChild(p[1]); kv.appendChild(document.createTextNode('円')); box.appendChild(kv);
+  });
+  var kv3 = el('div', { 'class': 'kv' }); kv3.appendChild(el('span', { 'class': 'k' }, 'おつり'));
+  kv3.appendChild(el('b', { 'class': 'chg' }, '')); kv3.appendChild(document.createTextNode('円'));
+  kv3.appendChild(el('span', { 'class': 'reqmsg chgerr', style: 'margin:0' }, '')); box.appendChild(kv3);
+
+  var del = el('button', { type: 'button', 'class': 'link', style: 'color:#d32f2f' }, 'この買い物を削除');
+  del.addEventListener('click', function () { box.remove(); updateShopSec(); scheduleSave(); });
+  box.appendChild(del);
+  $('shops').appendChild(box);
+  calcAll();
+  updateShopSec();
+}
+function calcAll() {
+  Array.prototype.forEach.call(document.querySelectorAll('#shops .shop'), function (box) {
+    var dep = box.querySelector('[data-f=deposit]'), tot = box.querySelector('[data-f=total]');
+    var d = Math.round(Number(dep.value)), t = Math.round(Number(tot.value));
+    var chg = box.querySelector('.chg'), err = box.querySelector('.chgerr');
+    if (dep.value === '' || tot.value === '' || isNaN(d) || isNaN(t)) { chg.textContent = '—'; err.textContent = ''; return; }
+    chg.textContent = (d - t).toLocaleString('ja-JP');
+    err.textContent = d < t ? '　預り金が代金より少ないです' : '';
+  });
+}
+$('addShop').addEventListener('click', function () { addShop({ store: '', items: '', deposit: '', total: '' }); fitAll(); scheduleSave(); });
+function updateShopSec() {
+  var hasShop = document.querySelectorAll('#shops .shop').length > 0;
+  var hasReceipt = Array.prototype.some.call(document.querySelectorAll('#photos select'), function (s) { return s.value === 'receipt'; });
+  $('shopSec').classList.toggle('hidden', !(hasShop || hasReceipt));
+  fitAll();
+}
+
+function collect() {
+  var receipts = Array.prototype.map.call(document.querySelectorAll('#shops .shop'), function (box) {
+    var o = {};
+    Array.prototype.forEach.call(box.querySelectorAll('[data-f]'), function (f) { o[f.getAttribute('data-f')] = f.value; });
+    return o;
+  });
+  var opt = $('board').options[$('board').selectedIndex];
+  return {
+    boardId: $('board').value,
+    clientName: opt && $('board').value ? opt.textContent : '',
+    date: $('date').value,
+    start: $('start').value,
+    end: $('end').value,
+    vitals: $('vitals').value,
+    services: Array.prototype.filter.call(document.querySelectorAll('#services input'), function (c) { return c.checked; }).map(function (c) { return c.value; }),
+    otherChecked: $('otherCk').checked,
+    otherText: $('otherText').value,
+    receipts: $('shopSec').classList.contains('hidden') ? [] : receipts,
+    narrative: $('narrative').value,
+    imageKinds: Array.prototype.map.call(document.querySelectorAll('#photos select'), function (s) { return s.value; })
+  };
+}
+
+function validate(f) {
+  var missing = checkRequired();
+  if (missing.length) return '入力されていない項目があります：' + missing.join('、');
+  for (var i = 0; i < f.receipts.length; i++) {
+    var r = f.receipts[i];
+    if (r.deposit === '' || r.total === '') return '買い物の預り金と代金を入力してください。';
+    if (Number(r.deposit) < Number(r.total)) return '預り金が代金より少ない買い物があります。';
+  }
+  var photos = f.imageKinds.filter(function (k) { return k === 'receipt' || k === 'other'; }).length;
+  if (photos > DATA.maxPhotos) return '添付できる写真は' + DATA.maxPhotos + '枚までです。「使わない」にする写真を選んでください。';
+  return '';
+}
+
+$('rebuild').addEventListener('click', function () {
+  if (confirm('この画面で直した内容は消えます。作り直しますか？')) load(true);
+});
+
+$('submit').addEventListener('click', function () {
+  var f = collect();
+  var msg = validate(f);
+  $('formErr').textContent = msg;
+  if (msg) return;
+  var calWarn = checkCalendarKind();
+  if (calWarn && !confirm(calWarn + '\nこのまま投稿しますか？')) return;
+  if (DATA.needAuth) {
+    $('formErr').textContent = '先に、画面上の「LINE WORKS で本人確認する」を押してね（初回だけ）。';
+    $('authBox').scrollIntoView({ behavior: 'smooth' });
+    saveNow();
+    return;
+  }
+  var btn = $('submit');
+  btn.disabled = true; btn.textContent = '投稿しているワン…';
+  clearTimeout(saveTimer);
+  google.script.run
+    .withSuccessHandler(function (res) {
+      var t = res.testMode
+        ? '✅ テスト掲示板に投稿したワン🐶<br>（本来の投稿先：' + escapeHtml(res.boardName) + '）'
+        : '✅ 「' + escapeHtml(res.boardName) + '」の掲示板に投稿したワン🐶';
+      if (res.failed) t += '<br>⚠️ 写真' + res.failed + '枚の添付に失敗したワン。掲示板の記事に手動で追加してね。';
+      $('done').innerHTML = t + '<br><br>この画面は閉じて大丈夫だワン。';
+      show('done');
+    })
+    .withFailureHandler(function (e) {
+      btn.disabled = false; btn.textContent = '掲示板に投稿';
+      var m = e.message || String(e);
+      if (m.indexOf('NEED_AUTH') >= 0) {
+        DATA.needAuth = true;
+        $('authBox').classList.remove('hidden');
+        $('authBox').scrollIntoView({ behavior: 'smooth' });
+        m = '本人確認が必要です。画面上の「LINE WORKS で本人確認する」を押してね。';
+      }
+      $('formErr').textContent = m;
+    })
+    .submitRecord(TOKEN, f);
+});
+</script>
+</body>
+</html>
