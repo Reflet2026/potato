@@ -115,11 +115,14 @@
       <div class="lb">写真</div>
       <div class="note">バイタルの写真は読み取りだけに使い、掲示板には載せません。ここで追加したレシートはAIが読み取って「買い物」に、バイタルの写真は「バイタル」の欄に入れます</div>
       <div id="photos" class="photos"></div>
+      <div id="videos" class="photos" style="margin-top:10px"></div>
+      <div class="note">動画はトークに送ると、ここに出て、記事の添付ファイルになります</div>
       <label class="addph" id="addPhBtn" for="photoFiles">📷 写真を追加</label>
       <input type="file" id="photoFiles" accept="image/*" multiple style="display:none">
       <div class="phmsg" id="phMsg"></div>
     </div>
 
+    <label class="ck" style="margin-top:16px"><input type="checkbox" id="notify" checked>新規投稿を通知する</label>
     <div id="formErr" class="err"></div>
     <button type="button" class="btn" id="submit">掲示板に投稿</button>
     <div class="saved" id="saved"></div>
@@ -236,6 +239,7 @@ function render(data) {
   (f.receipts || []).forEach(addShop);
 
   $('narrative').value = f.narrative || '';
+  $('notify').checked = f.notify !== false;
 
   $('photos').innerHTML = '';
   data.images.forEach(function (im) {
@@ -250,6 +254,21 @@ function render(data) {
     $('photos').appendChild(row);
   });
   if (!data.images.length) $('photos').appendChild(el('div', { 'class': 'noph' }, 'まだ写真はありません'));
+  $('videos').innerHTML = '';
+  (data.videos || []).forEach(function (v) {
+    var row = el('div', { 'class': 'photo' });
+    var mb = v.size ? '（' + (v.size / 1048576).toFixed(1) + 'MB）' : '';
+    var th = el('div', { 'class': 'th', style: 'display:flex;align-items:center;justify-content:center;font-size:28px;background:#eef1f4' }, '🎥');
+    var box = el('div', {});
+    box.appendChild(el('div', { style: 'font-size:13px;color:#555;margin-bottom:4px;word-break:break-all' }, v.name + mb));
+    var s = el('select', { 'data-vindex': String(v.index) });
+    s.appendChild(el('option', { value: 'video' }, '動画（添付する）'));
+    s.appendChild(el('option', { value: 'none' }, '使わない'));
+    s.value = (f.videoKinds && f.videoKinds[v.index]) || 'video';
+    box.appendChild(s);
+    row.appendChild(th); row.appendChild(box);
+    $('videos').appendChild(row);
+  });
 
   CAL = data.calendar || null;
   updateShopSec();
@@ -458,7 +477,9 @@ function collect() {
     otherText: $('otherText').value,
     receipts: $('shopSec').classList.contains('hidden') ? [] : receipts,
     narrative: $('narrative').value,
-    imageKinds: Array.prototype.map.call(document.querySelectorAll('#photos select'), function (s) { return s.value; })
+    imageKinds: Array.prototype.map.call(document.querySelectorAll('#photos select'), function (s) { return s.value; }),
+    videoKinds: Array.prototype.map.call(document.querySelectorAll('#videos select'), function (s) { return s.value; }),
+    notify: $('notify').checked
   };
 }
 
@@ -501,6 +522,8 @@ $('submit').addEventListener('click', function () {
         ? '✅ テスト掲示板に投稿したワン🐶<br>（本来の投稿先：' + escapeHtml(res.boardName) + '）'
         : '✅ 「' + escapeHtml(res.boardName) + '」の掲示板に投稿したワン🐶';
       if (res.failed) t += '<br>⚠️ 写真' + res.failed + '枚の添付に失敗したワン。掲示板の記事に手動で追加してね。';
+      if (res.videoFailed) t += '<br>⚠️ 動画' + res.videoFailed + '本の添付に失敗したワン。掲示板の記事に手動で添付してね。';
+      if (res.link && /^https:\/\//.test(res.link)) t += '<br><br><a href="' + escapeHtml(res.link) + '" target="_blank" style="display:inline-block;background:#B0B5BA;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">投稿先で確認する</a>';
       $('done').innerHTML = t + '<br><br>この画面は閉じて大丈夫だワン。';
       show('done');
     })
