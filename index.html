@@ -54,6 +54,11 @@
   .phmsg { font-size: 13px; margin-top: 6px; color: #174a9c; line-height: 1.6; }
   .phmsg.e { color: #d32f2f; }
   .noph { font-size: 13px; color: #888; }
+  .btn.sub { background: #fff; color: #2f7cf6; border: 1px solid #2f7cf6; margin-top: 10px; }
+  .btn.sub:disabled { color: #9dbcf2; border-color: #9dbcf2; background: #fff; }
+  .sched { margin: 2px 0 0 30px; }
+  .sched .row select { flex: none; width: 110px; }
+  .okmsg { background: #e8f6ee; border: 1px solid #a8dcbc; color: #1e6b3f; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; line-height: 1.6; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -78,6 +83,8 @@
       <button type="button" class="btn2" id="rebuild">新しい内容でAIに作り直してもらう</button>
       <div style="font-size:12px;margin-top:6px">※作り直すと、この画面で直した内容は消えます</div>
     </div>
+
+    <div id="schedTop" class="info hidden"></div>
 
     <div id="warnings" class="warn hidden"><b>確認してほしい点</b><ul id="warnList"></ul></div>
 
@@ -123,8 +130,16 @@
     </div>
 
     <label class="ck" style="margin-top:16px"><input type="checkbox" id="notify" checked>新規投稿を通知する</label>
+    <label class="ck"><input type="checkbox" id="schedCk">投稿予約（日時を指定して投稿する）</label>
+    <div id="schedBox" class="sched hidden">
+      <div class="row"><input type="date" id="schedDate"><select id="schedTime"></select></div>
+      <div class="note" id="schedNote" style="margin:6px 0 0"></div>
+    </div>
     <div id="formErr" class="err"></div>
     <button type="button" class="btn" id="submit">掲示板に投稿</button>
+    <button type="button" class="btn sub" id="keep">一時保存</button>
+    <button type="button" class="link hidden" id="cancelSched" style="color:#d32f2f;display:block;margin:8px auto 0">予約を取り消す</button>
+    <div id="keepMsg" class="okmsg hidden"></div>
     <div class="saved" id="saved"></div>
   </div>
 </div>
@@ -138,7 +153,7 @@ var google = { script: { run: (function () {
       withSuccessHandler: function (f) { return runner(f, ng); },
       withFailureHandler: function (f) { return runner(ok, f); }
     };
-    ['loadDraft', 'saveEdits', 'submitRecord', 'checkCalendar', 'authExchange', 'addPhotos'].forEach(function (name) {
+    ['loadDraft', 'saveEdits', 'submitRecord', 'checkCalendar', 'authExchange', 'addPhotos', 'keepDraft', 'scheduleRecord', 'cancelSchedule'].forEach(function (name) {
       r[name] = function () {
         var args = Array.prototype.slice.call(arguments);
         fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ __api: name, args: args }) })
@@ -214,7 +229,11 @@ function render(data) {
   var sel = $('board');
   sel.innerHTML = '';
   sel.appendChild(el('option', { value: '' }, '利用者を選んでください'));
-  data.boards.forEach(function (b) { sel.appendChild(el('option', { value: b.boardId }, b.boardName)); });
+  boardGroups(data.boards).forEach(function (g) {
+    var og = el('optgroup', { label: g.label });
+    g.items.forEach(function (b) { og.appendChild(el('option', { value: b.boardId }, b.boardName)); });
+    sel.appendChild(og);
+  });
   sel.value = f.boardId || '';
   $('testNote').classList.toggle('hidden', !data.testMode);
 
@@ -240,6 +259,8 @@ function render(data) {
 
   $('narrative').value = f.narrative || '';
   $('notify').checked = f.notify !== false;
+  renderSchedule(data.scheduleAt);
+  $('keepMsg').classList.add('hidden');
 
   $('photos').innerHTML = '';
   data.images.forEach(function (im) {
@@ -332,6 +353,7 @@ function onChange(ev) {
   if (t.id === 'photoFiles') return;
   if (t.tagName === 'TEXTAREA') fit(t);
   if (t.id === 'otherCk') { $('otherBox').classList.toggle('hidden', !t.checked); fitAll(); }
+  if (t.id === 'schedCk' || t.id === 'schedDate' || t.id === 'schedTime') { updateSchedUi(); return; }
   if (t.closest && t.closest('#photos')) updateShopSec();
   if (t.getAttribute && t.getAttribute('data-f')) calcAll();
   if (t.id === 'board' || t.id === 'date' || t.id === 'start') refreshCalendar();
@@ -496,6 +518,102 @@ function validate(f) {
   return '';
 }
 
+// ---- 利用者名：よみがなで あ行・か行… に分けて並べる ----
+var KANA_ROWS = [['あ行', 'あいうえおぁぃぅぇぉ'], ['か行', 'かきくけこ'], ['さ行', 'さしすせそ'], ['た行', 'たちつてとっ'], ['な行', 'なにぬねの'],
+  ['は行', 'はひふへほ'], ['ま行', 'まみむめも'], ['や行', 'やゆよゃゅょ'], ['ら行', 'らりるれろ'], ['わ行', 'わをんゎ']];
+function hira(s) { return String(s || '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); }
+function kanaRow(k) {
+  var c = hira(k).normalize('NFD').charAt(0);
+  for (var i = 0; i < KANA_ROWS.length; i++) if (c && KANA_ROWS[i][1].indexOf(c) >= 0) return i;
+  return KANA_ROWS.length;
+}
+function boardGroups(boards) {
+  var groups = KANA_ROWS.map(function (r) { return { label: r[0], items: [] }; });
+  groups.push({ label: 'その他', items: [] });
+  boards.forEach(function (b) { groups[kanaRow(b.kana || b.boardName)].items.push(b); });
+  groups.forEach(function (g) {
+    g.items.sort(function (a, b) { return hira(a.kana || a.boardName).localeCompare(hira(b.kana || b.boardName), 'ja'); });
+  });
+  return groups.filter(function (g) { return g.items.length; });
+}
+
+// ---- 投稿予約 ----
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function hm(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function whenText(at) { var d = new Date(at); return (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日月火水木金土'.charAt(d.getDay()) + '）' + hm(d); }
+(function () {
+  var sel = $('schedTime');
+  for (var m = 0; m < 1440; m += 10) sel.appendChild(el('option', { value: pad2(Math.floor(m / 60)) + ':' + pad2(m % 60) }, pad2(Math.floor(m / 60)) + ':' + pad2(m % 60)));
+})();
+function schedAt() {
+  var d = $('schedDate').value, t = $('schedTime').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{2}:\d{2}$/.test(t)) return 0;
+  var p = d.split('-'), q = t.split(':');
+  return new Date(+p[0], +p[1] - 1, +p[2], +q[0], +q[1]).getTime();
+}
+function renderSchedule(at) {
+  var max = (DATA && DATA.scheduleMaxDays) || 7;
+  var now = new Date();
+  $('schedDate').min = ymd(now);
+  $('schedDate').max = ymd(new Date(now.getTime() + max * 86400000));
+  var base = at ? new Date(at) : new Date(Math.ceil((now.getTime() + 10 * 60000) / 600000) * 600000);
+  $('schedDate').value = ymd(base);
+  $('schedTime').value = hm(base);
+  $('schedCk').checked = !!at;
+  $('schedTop').classList.toggle('hidden', !at);
+  if (at) $('schedTop').innerHTML = '<b>⏰ ' + escapeHtml(whenText(at)) + ' に投稿予約しています</b><br>この画面で直した内容は自動で保存され、予約の投稿にも反映されます。';
+  $('cancelSched').classList.toggle('hidden', !at);
+  $('schedNote').textContent = '10分単位で、' + max + '日先まで予約できます。予約した時刻に投稿し、「新規投稿を通知する」にチェックがあれば、その時に通知が届きます。';
+  updateSchedUi();
+}
+function updateSchedUi() {
+  var on = $('schedCk').checked;
+  $('schedBox').classList.toggle('hidden', !on);
+  var btn = $('submit');
+  if (!btn.disabled) btn.textContent = on ? (DATA && DATA.scheduleAt ? '予約を変更する' : '投稿を予約する') : '掲示板に投稿';
+}
+
+// ---- 一時保存 ----
+$('keep').addEventListener('click', function () {
+  var btn = $('keep');
+  btn.disabled = true; btn.textContent = '保存しているワン…';
+  clearTimeout(saveTimer);
+  google.script.run
+    .withSuccessHandler(function (res) {
+      btn.disabled = false; btn.textContent = '一時保存';
+      $('saved').textContent = '';
+      var m = $('keepMsg');
+      m.innerHTML = '✅ 一時保存したワン🐶<br>' + res.keepDays + '日間、トークの［確認］ボタンから、この画面の続きができるよ。この画面は閉じて大丈夫。';
+      m.classList.remove('hidden');
+      m.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    })
+    .withFailureHandler(function (e) {
+      btn.disabled = false; btn.textContent = '一時保存';
+      $('formErr').textContent = e.message || String(e);
+    })
+    .keepDraft(TOKEN, collect());
+});
+
+// ---- 予約の取り消し ----
+$('cancelSched').addEventListener('click', function () {
+  if (!confirm('投稿予約を取り消しますか？\n（記録は一時保存として残ります）')) return;
+  var btn = $('cancelSched');
+  btn.disabled = true;
+  clearTimeout(saveTimer);
+  google.script.run
+    .withSuccessHandler(function (res) {
+      btn.disabled = false;
+      DATA.scheduleAt = 0;
+      renderSchedule(0);
+      var m = $('keepMsg');
+      m.innerHTML = '予約を取り消したワン。記録は' + res.keepDays + '日間、一時保存として残っているよ。';
+      m.classList.remove('hidden');
+    })
+    .withFailureHandler(function (e) { btn.disabled = false; $('formErr').textContent = e.message || String(e); })
+    .cancelSchedule(TOKEN, collect());
+});
+
 $('rebuild').addEventListener('click', function () {
   if (confirm('この画面で直した内容は消えます。作り直しますか？')) load(true);
 });
@@ -506,7 +624,7 @@ $('submit').addEventListener('click', function () {
   $('formErr').textContent = msg;
   if (msg) return;
   var calWarn = checkCalendarKind();
-  if (calWarn && !confirm(calWarn + '\nこのまま投稿しますか？')) return;
+  if (calWarn && !confirm(calWarn + '\nこのまま' + ($('schedCk').checked ? '予約' : '投稿') + 'しますか？')) return;
   if (DATA.needAuth) {
     $('formErr').textContent = '先に、画面上の「LINE WORKS で本人確認する」を押してね（初回だけ）。';
     $('authBox').scrollIntoView({ behavior: 'smooth' });
@@ -514,6 +632,35 @@ $('submit').addEventListener('click', function () {
     return;
   }
   var btn = $('submit');
+  if ($('schedCk').checked) {
+    var at = schedAt(), max = (DATA.scheduleMaxDays || 7);
+    if (!at) { $('formErr').textContent = '予約する日付と時刻を選んでね。'; return; }
+    if (at < Date.now() + 60000) { $('formErr').textContent = '予約の日時は、今より後にしてね。'; return; }
+    if (at > Date.now() + max * 86400000) { $('formErr').textContent = '投稿予約は' + max + '日先までだワン。'; return; }
+    btn.disabled = true; btn.textContent = '予約しているワン…';
+    clearTimeout(saveTimer);
+    google.script.run
+      .withSuccessHandler(function (res) {
+        var t = '⏰ 「' + escapeHtml(res.boardName) + '」の記録を、<br><b>' + escapeHtml(res.when) + '</b> に投稿予約したワン🐶';
+        if (res.testMode) t += '<br>（テストモードのため「テスト」掲示板に投稿されます）';
+        t += '<br><br>予約の取り消しや内容の修正は、トークの［確認］から開いてね。';
+        $('done').innerHTML = t + '<br><br>この画面は閉じて大丈夫だワン。';
+        show('done');
+      })
+      .withFailureHandler(function (e) {
+        btn.disabled = false; updateSchedUi();
+        var m = e.message || String(e);
+        if (m.indexOf('NEED_AUTH') >= 0) {
+          DATA.needAuth = true;
+          $('authBox').classList.remove('hidden');
+          $('authBox').scrollIntoView({ behavior: 'smooth' });
+          m = '本人確認が必要です。画面上の「LINE WORKS で本人確認する」を押してね。';
+        }
+        $('formErr').textContent = m;
+      })
+      .scheduleRecord(TOKEN, f, at);
+    return;
+  }
   btn.disabled = true; btn.textContent = '投稿しているワン…';
   clearTimeout(saveTimer);
   google.script.run
@@ -528,7 +675,7 @@ $('submit').addEventListener('click', function () {
       show('done');
     })
     .withFailureHandler(function (e) {
-      btn.disabled = false; btn.textContent = '掲示板に投稿';
+      btn.disabled = false; updateSchedUi();
       var m = e.message || String(e);
       if (m.indexOf('NEED_AUTH') >= 0) {
         DATA.needAuth = true;
