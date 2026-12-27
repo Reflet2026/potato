@@ -177,7 +177,29 @@ var saveTimer = null, ready = false, CAL = null, calTimer = null;
 
 function $(id) { return document.getElementById(id); }
 function show(id) { ['loading', 'error', 'done', 'form'].forEach(function (k) { $(k).classList.toggle('hidden', k !== id); }); }
-function fit(t) { t.style.height = 'auto'; t.style.height = Math.max(42, t.scrollHeight + 2) + 'px'; }
+// 入力欄の高さを文章に合わせる。いったん縮めると画面が上に飛ぶので、見えない写しで高さを測る
+var MEASURE = null;
+function fit(t) {
+  if (!MEASURE) {
+    MEASURE = document.createElement('textarea');
+    MEASURE.setAttribute('aria-hidden', 'true');
+    MEASURE.tabIndex = -1;
+    MEASURE.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;height:0;min-height:0;overflow:hidden;resize:none;';
+    document.body.appendChild(MEASURE);
+  }
+  var cs = window.getComputedStyle(t);
+  ['fontSize', 'fontFamily', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingBottom', 'paddingLeft', 'paddingRight',
+    'borderTopWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRightWidth', 'borderStyle', 'boxSizing', 'wordBreak', 'whiteSpace', 'overflowWrap']
+    .forEach(function (p) { MEASURE.style[p] = cs[p]; });
+  MEASURE.style.width = t.offsetWidth + 'px';
+  MEASURE.value = t.value || t.placeholder || '';
+  var h = Math.max(42, MEASURE.scrollHeight + 2) + 'px';
+  if (t.style.height !== h) {
+    var y = window.scrollY;
+    t.style.height = h;
+    if (window.scrollY !== y) window.scrollTo(0, y);
+  }
+}
 function fitAll() { Array.prototype.forEach.call(document.querySelectorAll('textarea'), function (t) { if (t.offsetParent) fit(t); }); }
 function el(tag, attrs, text) {
   var e = document.createElement(tag);
